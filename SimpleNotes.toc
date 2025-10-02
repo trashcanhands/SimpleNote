@@ -1,0 +1,7 @@
+## Interface: 11200
+## Title: Simple Notes
+## Notes: A basic note-taking addon for players and items
+## SavedVariables: SimpleNotesData, SimpleNotesSettings
+## Version: 1.0
+SimpleNotes.xml
+SimpleNotes.lua

@@ -1,0 +1,923 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/">
+
+<Script file="SimpleNotes.lua"/>
+
+<!--Minimap Button-->
+<Button name="SN_MinimapButton" parent="Minimap" enableMouse="true" movable="true" hidden="false">
+    <Size>
+        <AbsDimension x="33" y="33"/>
+    </Size>
+    <Anchors>
+        <Anchor point="TOPLEFT"/>
+    </Anchors>
+    <Layers>
+        <Layer level="HIGH">
+            <Texture name="SN_MinimapButton_Icon" file="Interface\Icons\Inv_misc_note_06.blp">
+                <Size>
+                    <AbsDimension x="21" y="21"/>
+                </Size>
+                <Anchors>
+                    <Anchor point="TOPLEFT">
+                        <Offset>
+                            <AbsDimension x="7" y="-6"/>
+                        </Offset>
+                    </Anchor>
+                </Anchors>
+            </Texture>
+        </Layer>
+        <Layer level="OVERLAY">
+            <Texture file="Interface\Minimap\MiniMap-TrackingBorder">
+                <Size>
+                    <AbsDimension x="56" y="56"/>
+                </Size>
+                <Anchors>
+                    <Anchor point="TOPLEFT"/>
+                </Anchors>
+            </Texture>
+        </Layer>
+    </Layers>
+    <HighlightTexture alphaMode="ADD" file="Interface\Minimap\UI-Minimap-ZoomButton-Highlight"/>
+    <Scripts>
+        <OnLoad>
+            this:RegisterForClicks("LeftButtonUp")
+            this:RegisterForDrag("RightButton")
+        </OnLoad>
+        <OnClick>
+            SimpleNotes_ToggleFrame()
+        </OnClick>
+        <OnDragStart>
+            this:StartMoving()
+        </OnDragStart>
+        <OnDragStop>
+            this:StopMovingOrSizing()
+        </OnDragStop>
+        <OnEnter>
+            GameTooltip:SetOwner(this, "ANCHOR_RIGHT");
+            GameTooltip:AddLine("Journal");
+            GameTooltip:AddLine("|cFF00FF00Left-click|r to open Journal window",1,1,1);
+            GameTooltip:AddLine("|cFF0080FFRight-click|r and drag to move this icon",1,1,1);
+            GameTooltip:Show();
+        </OnEnter>
+        <OnLeave>
+            GameTooltip:Hide();
+        </OnLeave>
+    </Scripts>
+</Button>
+
+<!-- Item List Button Template -->
+<Button name="SimpleNotesSavedItemTemplate" inherits="UIPanelButtonTemplate" virtual="true">
+    <Size>
+        <AbsDimension x="190" y="18"/>
+    </Size>
+    
+    <NormalText inherits="GameFontNormalSmall">
+        <Color r="1.0" g="0.82" b="0.0" a="1.0"/>
+    </NormalText>
+    <HighlightText inherits="GameFontHighlightSmall">
+        <Color r="1.0" g="1.0" b="0.0" a="1.0"/>
+    </HighlightText>
+    
+    <Scripts>
+        <OnEnter>
+            if this.itemName then
+                GameTooltip:SetOwner(this, "ANCHOR_RIGHT");
+                GameTooltip:SetText(this.itemName);
+                if this.itemLink then
+                    GameTooltip:AddLine("Click to load", 0.7, 0.7, 0.7);
+                end
+                GameTooltip:Show();
+            end
+        </OnEnter>
+        <OnLeave>
+            GameTooltip:Hide();
+        </OnLeave>
+        <OnClick>
+            if this.itemLink then
+                SimpleNotes_SetItemFromLink(this.itemLink);
+            end
+        </OnClick>
+    </Scripts>
+</Button>
+
+<!-- Generic Note List Button Template -->
+<Button name="SimpleNotesSavedGenericTemplate" inherits="UIPanelButtonTemplate" virtual="true">
+    <Size>
+        <AbsDimension x="220" y="18"/>
+    </Size>
+    
+    <NormalText inherits="GameFontNormalSmall">
+        <Color r="1.0" g="0.82" b="0.0" a="1.0"/>
+    </NormalText>
+    <HighlightText inherits="GameFontHighlightSmall">
+        <Color r="1.0" g="1.0" b="0.0" a="1.0"/>
+    </HighlightText>
+    
+    <Scripts>
+        <OnEnter>
+            if this.noteTitle then
+                GameTooltip:SetOwner(this, "ANCHOR_RIGHT");
+                GameTooltip:SetText(this.noteTitle);
+                if this.noteId then
+                    GameTooltip:AddLine("Click to load", 0.7, 0.7, 0.7);
+                end
+                GameTooltip:Show();
+            end
+        </OnEnter>
+        <OnLeave>
+            GameTooltip:Hide();
+        </OnLeave>
+        <OnClick>
+            if this.noteId then
+                SimpleNotes_SelectGenericNote(this.noteId);
+            end
+        </OnClick>
+    </Scripts>
+</Button>
+
+<!-- Event Handler Frame -->
+<Frame name="SimpleNotesEventFrame" hidden="true">
+    <Scripts>
+        <OnLoad>SimpleNotes_OnLoad();</OnLoad>
+        <OnEvent>SimpleNotes_OnEvent();</OnEvent>
+    </Scripts>
+</Frame>
+
+<!-- Main Frame -->
+<Frame name="SimpleNotesFrame" frameStrata="MEDIUM" movable="true" enableMouse="true" parent="UIParent" hidden="true">
+    <Size>
+        <AbsDimension x="500" y="600"/>
+    </Size>
+    <Anchors>
+        <Anchor point="CENTER"/>
+    </Anchors>
+    
+    <Backdrop bgFile="Interface\DialogFrame\UI-DialogBox-Background" edgeFile="Interface\DialogFrame\UI-DialogBox-Border" tile="true">
+        <BackgroundInsets>
+            <AbsInset left="11" right="12" top="12" bottom="11"/>
+        </BackgroundInsets>
+        <TileSize>
+            <AbsValue val="32"/>
+        </TileSize>
+        <EdgeSize>
+            <AbsValue val="32"/>
+        </EdgeSize>
+    </Backdrop>
+    
+    <!-- Header Graphics -->
+    <Layers>
+        <Layer level="ARTWORK">
+            <Texture name="SimpleNotesFrameHeader" file="Interface\DialogFrame\UI-DialogBox-Header">
+                <Size>
+                    <AbsDimension x="300" y="64"/>
+                </Size>
+                <Anchors>
+                    <Anchor point="TOP">
+                        <Offset>
+                            <AbsDimension x="0" y="12"/>
+                        </Offset>
+                    </Anchor>
+                </Anchors>
+            </Texture>
+            <FontString name="SimpleNotesFrameTitle" inherits="GameFontNormal" text="Journal">
+                <Anchors>
+                    <Anchor point="TOP" relativeTo="SimpleNotesFrameHeader">
+                        <Offset>
+                            <AbsDimension x="0" y="-14"/>
+                        </Offset>
+                    </Anchor>
+                </Anchors>
+            </FontString>
+        </Layer>
+    </Layers>
+    
+    <Frames>
+        <!-- Close Button -->
+        <Button name="SimpleNotesFrameCloseButton" inherits="UIPanelCloseButton">
+            <Anchors>
+                <Anchor point="TOPRIGHT">
+                    <Offset>
+                        <AbsDimension x="-5" y="-5"/>
+                    </Offset>
+                </Anchor>
+            </Anchors>
+        </Button>
+        
+        <!-- Tab Buttons -->
+        <Button name="SimpleNotesTabItems" inherits="UIPanelButtonTemplate" text="Items">
+            <Size>
+                <AbsDimension x="100" y="24"/>
+            </Size>
+            <Anchors>
+                <Anchor point="BOTTOMLEFT">
+                    <Offset>
+                        <AbsDimension x="150" y="-30"/>
+                    </Offset>
+                </Anchor>
+            </Anchors>
+            <Scripts>
+                <OnClick>SimpleNotes_ShowTab("items");</OnClick>
+            </Scripts>
+        </Button>
+        
+        <Button name="SimpleNotesTabGeneric" inherits="UIPanelButtonTemplate" text="Notes">
+            <Size>
+                <AbsDimension x="100" y="24"/>
+            </Size>
+            <Anchors>
+                <Anchor point="LEFT" relativeTo="SimpleNotesTabItems" relativePoint="RIGHT">
+                    <Offset>
+                        <AbsDimension x="5" y="0"/>
+                    </Offset>
+                </Anchor>
+            </Anchors>
+            <Scripts>
+                <OnClick>SimpleNotes_ShowTab("generic");</OnClick>
+            </Scripts>
+        </Button>
+        
+        <!-- ==================== ITEMS PANEL ==================== -->
+        <Frame name="SimpleNotesItemsPanel">
+            <Size>
+                <AbsDimension x="470" y="520"/>
+            </Size>
+            <Anchors>
+                <Anchor point="TOP">
+                    <Offset>
+                        <AbsDimension x="0" y="-40"/>
+                    </Offset>
+                </Anchor>
+            </Anchors>
+            
+            <Layers>
+                <Layer level="ARTWORK">
+                    <FontString name="SimpleNotesItemsPanelTitle" inherits="GameFontNormalLarge" text="Notes on Items">
+                        <Anchors>
+                            <Anchor point="TOP">
+                                <Offset>
+                                    <AbsDimension x="0" y="-10"/>
+                                </Offset>
+                            </Anchor>
+                        </Anchors>
+                    </FontString>
+                    
+                    <FontString name="SimpleNotesCurrentItemLabel" inherits="GameFontNormal" text="Current Item:">
+                        <Anchors>
+                            <Anchor point="TOPLEFT">
+                                <Offset>
+                                    <AbsDimension x="20" y="-40"/>
+                                </Offset>
+                            </Anchor>
+                        </Anchors>
+                    </FontString>
+                    
+                    <FontString name="SimpleNotesItemNameLabel" inherits="GameFontNormal" text="None selected">
+                        <Anchors>
+                            <Anchor point="TOPLEFT">
+                                <Offset>
+                                    <AbsDimension x="58" y="-68"/>
+                                </Offset>
+                            </Anchor>
+                        </Anchors>
+                    </FontString>
+                    
+                    <FontString name="SimpleNotesSavedItemsLabel" inherits="GameFontNormal" text="Saved Items:">
+                        <Anchors>
+                            <Anchor point="TOPLEFT">
+                                <Offset>
+                                    <AbsDimension x="250" y="-100"/>
+                                </Offset>
+                            </Anchor>
+                        </Anchors>
+                    </FontString>
+                    
+                    <FontString name="SimpleNotesInstructionLabel1" inherits="GameFontNormal" text="Instructions:">
+                        <Anchors>
+                            <Anchor point="TOPLEFT">
+                                <Offset>
+                                    <AbsDimension x="20" y="-150"/>
+                                </Offset>
+                            </Anchor>
+                        </Anchors>
+                    </FontString>
+                    <FontString name="SimpleNotesInstructionLabel2" inherits="GameFontNormal" text="1.Click 'Add Item Link', opens input">
+                        <Anchors>
+                            <Anchor point="TOPLEFT">
+                                <Offset>
+                                    <AbsDimension x="20" y="-170"/>
+                                </Offset>
+                            </Anchor>
+                        </Anchors>
+                    </FontString>
+                    <FontString name="SimpleNotesInstructionLabel3" inherits="GameFontNormal" text="2.Shift+Left-Click item in bag, send">
+                        <Anchors>
+                            <Anchor point="TOPLEFT">
+                                <Offset>
+                                    <AbsDimension x="20" y="-190"/>
+                                </Offset>
+                            </Anchor>
+                        </Anchors>
+                    </FontString>
+                    <FontString name="SimpleNotesInstructionLabel4" inherits="GameFontNormal" text="3.Type note, click 'Save Note'">
+                        <Anchors>
+                            <Anchor point="TOPLEFT">
+                                <Offset>
+                                    <AbsDimension x="20" y="-210"/>
+                                </Offset>
+                            </Anchor>
+                        </Anchors>
+                    </FontString>
+                </Layer>
+            </Layers>
+            
+            <Frames>
+                <!-- Item Slot -->
+                <Button name="SimpleNotesItemSlot">
+                    <Size>
+                        <AbsDimension x="37" y="37"/>
+                    </Size>
+                    <Anchors>
+                        <Anchor point="TOPLEFT">
+                            <Offset>
+                                <AbsDimension x="20" y="-55"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                    
+                    <NormalTexture file="Interface\Buttons\UI-EmptySlot"/>
+                    <HighlightTexture file="Interface\Buttons\ButtonHilight-Square" alphaMode="ADD"/>
+                    
+                    <Layers>
+                        <Layer level="OVERLAY">
+                            <Texture name="SimpleNotesItemSlotIcon" hidden="true">
+                                <Anchors>
+                                    <Anchor point="CENTER"/>
+                                </Anchors>
+                                <Size>
+                                    <AbsDimension x="30" y="30"/>
+                                </Size>
+                            </Texture>
+                        </Layer>
+                    </Layers>
+                    
+                    <Scripts>
+                        <OnClick>SimpleNotes_ItemSlot_OnClick();</OnClick>
+                        <OnEnter>SimpleNotes_ItemSlot_OnEnter();</OnEnter>
+                        <OnLeave>SimpleNotes_ItemSlot_OnLeave();</OnLeave>
+                        <OnReceiveDrag>SimpleNotes_ItemSlot_OnReceiveDrag();</OnReceiveDrag>
+                    </Scripts>
+                </Button>
+                
+                <!-- Action Buttons -->
+                <Button name="SimpleNotesAddItemButton" inherits="UIPanelButtonTemplate" text="Add Item Link">
+                    <Size>
+                        <AbsDimension x="100" y="22"/>
+                    </Size>
+                    <Anchors>
+                        <Anchor point="TOPLEFT">
+                            <Offset>
+                                <AbsDimension x="20" y="-100"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                    <Scripts>
+                        <OnClick>SimpleNotes_OpenAddItemChat();</OnClick>
+                    </Scripts>
+                </Button>
+                
+                <Button name="SimpleNotesItemClearButton" inherits="UIPanelButtonTemplate" text="Clear">
+                    <Size>
+                        <AbsDimension x="60" y="22"/>
+                    </Size>
+                    <Anchors>
+                        <Anchor point="LEFT" relativeTo="SimpleNotesAddItemButton" relativePoint="RIGHT">
+                            <Offset>
+                                <AbsDimension x="5" y="0"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                    <Scripts>
+                        <OnClick>SimpleNotes_ClearItemSlot();</OnClick>
+                    </Scripts>
+                </Button>
+                
+                <!-- SCROLLABLE Saved Items List -->
+                <ScrollFrame name="SimpleNotesSavedItemsScrollFrame">
+                    <Size>
+                        <AbsDimension x="200" y="150"/>
+                    </Size>
+                    <Anchors>
+                        <Anchor point="TOPLEFT">
+                            <Offset>
+                                <AbsDimension x="250" y="-120"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                    
+                    <Backdrop bgFile="Interface\DialogFrame\UI-DialogBox-Background" edgeFile="Interface\DialogFrame\UI-DialogBox-Border" tile="true">
+                        <EdgeSize>
+                            <AbsValue val="8"/>
+                        </EdgeSize>
+                        <TileSize>
+                            <AbsValue val="16"/>
+                        </TileSize>
+                        <BackgroundInsets>
+                            <AbsInset left="3" right="3" top="3" bottom="3"/>
+                        </BackgroundInsets>
+                    </Backdrop>
+                    
+                    <ScrollChild>
+                        <Frame name="SimpleNotesSavedItemsContent">
+                            <Size>
+                                <AbsDimension x="175" y="400"/>
+                            </Size>
+                        </Frame>
+                    </ScrollChild>
+                    
+                    <Scripts>
+                        <OnLoad>
+                            this:EnableMouseWheel(true);
+                        </OnLoad>
+                        <OnMouseWheel>
+                            SimpleNotes_SavedItemsScroll_OnMouseWheel();
+                        </OnMouseWheel>
+                    </Scripts>
+                </ScrollFrame>
+
+                <Slider name="SimpleNotesSavedItemsScrollBar" inherits="UIPanelScrollBarTemplate">
+                    <Anchors>
+                        <Anchor point="TOPLEFT" relativeTo="SimpleNotesSavedItemsScrollFrame" relativePoint="TOPRIGHT">
+                            <Offset>
+                                <AbsDimension x="0" y="-16"/>
+                            </Offset>
+                        </Anchor>
+                        <Anchor point="BOTTOMLEFT" relativeTo="SimpleNotesSavedItemsScrollFrame" relativePoint="BOTTOMRIGHT">
+                            <Offset>
+                                <AbsDimension x="0" y="16"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                    <Scripts>
+                        <OnValueChanged>
+                            SimpleNotes_SavedItemsScrollBar_OnValueChanged();
+                        </OnValueChanged>
+                    </Scripts>
+                </Slider>
+                
+                <Button name="SimpleNotesRefreshItemsButton" inherits="UIPanelButtonTemplate" text="Refresh List">
+                    <Size>
+                        <AbsDimension x="100" y="22"/>
+                    </Size>
+                    <Anchors>
+                        <Anchor point="TOPLEFT" relativeTo="SimpleNotesSavedItemsScrollFrame" relativePoint="BOTTOMLEFT">
+                            <Offset>
+                                <AbsDimension x="0" y="-3"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                    <Scripts>
+                        <OnClick>SimpleNotes_RefreshItemsList();</OnClick>
+                    </Scripts>
+                </Button>
+                
+                <!-- SCROLLABLE Notes Text Area -->
+                <ScrollFrame name="SimpleNotesItemTextScrollFrame">
+                    <Size>
+                        <AbsDimension x="430" y="180"/>
+                    </Size>
+                    <Anchors>
+                        <Anchor point="TOPLEFT">
+                            <Offset>
+                                <AbsDimension x="20" y="-310"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                    
+                    <Backdrop bgFile="Interface\DialogFrame\UI-DialogBox-Background" edgeFile="Interface\DialogFrame\UI-DialogBox-Border" tile="true">
+                        <EdgeSize>
+                            <AbsValue val="8"/>
+                        </EdgeSize>
+                        <TileSize>
+                            <AbsValue val="16"/>
+                        </TileSize>
+                        <BackgroundInsets>
+                            <AbsInset left="3" right="3" top="3" bottom="3"/>
+                        </BackgroundInsets>
+                    </Backdrop>
+                    
+                    <ScrollChild>
+                        <EditBox name="SimpleNotesItemTextBox" letters="2000" multiLine="true" autoFocus="false">
+                            <Size>
+                                <AbsDimension x="410" y="170"/>
+                            </Size>
+                            <Anchors>
+                                <Anchor point="TOPLEFT">
+                                    <Offset>
+                                        <AbsDimension x="0" y="0"/>
+                                    </Offset>
+                                </Anchor>
+                            </Anchors>
+                            <TextInsets>
+                                <AbsInset left="10" right="10" top="10" bottom="10"/>
+                            </TextInsets>
+                            <FontString inherits="ChatFontNormal"/>
+                            <Scripts>
+                                <OnEscapePressed>this:ClearFocus();</OnEscapePressed>
+                                <OnEnterPressed>SimpleNotes_SaveItemNote(); this:ClearFocus();</OnEnterPressed>
+                                <OnTextChanged>SimpleNotes_ItemTextBox_OnTextChanged();</OnTextChanged>
+                            </Scripts>
+                        </EditBox>
+                    </ScrollChild>
+                    
+                    <Scripts>
+                        <OnLoad>
+                            this:EnableMouseWheel(true);
+                        </OnLoad>
+                        <OnMouseWheel>
+                            SimpleNotes_ItemTextScroll_OnMouseWheel();
+                        </OnMouseWheel>
+                    </Scripts>
+                </ScrollFrame>
+
+                <Slider name="SimpleNotesItemTextScrollBar" inherits="UIPanelScrollBarTemplate">
+                    <Anchors>
+                        <Anchor point="TOPLEFT" relativeTo="SimpleNotesItemTextScrollFrame" relativePoint="TOPRIGHT">
+                            <Offset>
+                                <AbsDimension x="0" y="-16"/>
+                            </Offset>
+                        </Anchor>
+                        <Anchor point="BOTTOMLEFT" relativeTo="SimpleNotesItemTextScrollFrame" relativePoint="BOTTOMRIGHT">
+                            <Offset>
+                                <AbsDimension x="0" y="16"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                    <Scripts>
+                        <OnValueChanged>
+                            SimpleNotes_ItemTextScrollBar_OnValueChanged();
+                        </OnValueChanged>
+                    </Scripts>
+                </Slider>
+                
+                <!-- Save and Delete buttons -->
+                <Button name="SimpleNotesItemSaveButton" inherits="UIPanelButtonTemplate" text="Save Note">
+                    <Size>
+                        <AbsDimension x="80" y="22"/>
+                    </Size>
+                    <Anchors>
+                        <Anchor point="BOTTOMRIGHT">
+                            <Offset>
+                                <AbsDimension x="-20" y="3"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                    <Scripts>
+                        <OnClick>SimpleNotes_SaveItemNote();</OnClick>
+                    </Scripts>
+                </Button>
+
+                <Button name="SimpleNotesItemDeleteButton" inherits="UIPanelButtonTemplate" text="Delete Note">
+                    <Size>
+                        <AbsDimension x="80" y="22"/>
+                    </Size>
+                    <Anchors>
+                        <Anchor point="RIGHT" relativeTo="SimpleNotesItemSaveButton" relativePoint="LEFT">
+                            <Offset>
+                                <AbsDimension x="-6" y="0"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                    <Scripts>
+                        <OnClick>SimpleNotes_DeleteItemNote();</OnClick>
+                    </Scripts>
+                </Button>
+            </Frames>
+        </Frame>
+        
+        <!-- ==================== GENERIC NOTES PANEL ==================== -->
+        <Frame name="SimpleNotesGenericPanel">
+            <Size>
+                <AbsDimension x="470" y="520"/>
+            </Size>
+            <Anchors>
+                <Anchor point="TOP">
+                    <Offset>
+                        <AbsDimension x="0" y="-40"/>
+                    </Offset>
+                </Anchor>
+            </Anchors>
+            
+            <Layers>
+                <Layer level="ARTWORK">
+                    <FontString name="SimpleNotesGenericPanelTitle" inherits="GameFontNormalLarge" text="Notepad">
+                        <Anchors>
+                            <Anchor point="TOP">
+                                <Offset>
+                                    <AbsDimension x="0" y="-10"/>
+                                </Offset>
+                            </Anchor>
+                        </Anchors>
+                    </FontString>
+                    
+                    <FontString name="SimpleNotesSavedGenericLabel" inherits="GameFontNormal" text="Saved Notes:">
+                        <Anchors>
+                            <Anchor point="TOPLEFT">
+                                <Offset>
+                                    <AbsDimension x="20" y="-40"/>
+                                </Offset>
+                            </Anchor>
+                        </Anchors>
+                    </FontString>
+					                    <FontString name="SimpleNotesInstructionLabel1" inherits="GameFontNormal" text="Instructions:">
+                        <Anchors>
+                            <Anchor point="TOPLEFT">
+                                <Offset>
+                                    <AbsDimension x="250" y="-70"/>
+                                </Offset>
+                            </Anchor>
+                        </Anchors>
+                    </FontString>
+                    <FontString name="SimpleNotesInstructionLabel2" inherits="GameFontNormal" text="1.Click 'New Note'">
+                        <Anchors>
+                            <Anchor point="TOPLEFT">
+                                <Offset>
+                                    <AbsDimension x="250" y="-90"/>
+                                </Offset>
+                            </Anchor>
+                        </Anchors>
+                    </FontString>
+                    <FontString name="SimpleNotesInstructionLabel3" inherits="GameFontNormal" text="2.Type Note Title as first line of text">
+                        <Anchors>
+                            <Anchor point="TOPLEFT">
+                                <Offset>
+                                    <AbsDimension x="250" y="-110"/>
+                                </Offset>
+                            </Anchor>
+                        </Anchors>
+                    </FontString>
+                    <FontString name="SimpleNotesInstructionLabel4" inherits="GameFontNormal" text="3.Type the remainder of the note">
+                        <Anchors>
+                            <Anchor point="TOPLEFT">
+                                <Offset>
+                                    <AbsDimension x="250" y="-130"/>
+                                </Offset>
+                            </Anchor>
+                        </Anchors>
+                    </FontString>
+					                    <FontString name="SimpleNotesInstructionLabel4" inherits="GameFontNormal" text="3.Click 'Save Note'">
+                        <Anchors>
+                            <Anchor point="TOPLEFT">
+                                <Offset>
+                                    <AbsDimension x="250" y="-150"/>
+                                </Offset>
+                            </Anchor>
+                        </Anchors>
+                    </FontString>
+                </Layer>
+            </Layers>
+            
+            <Frames>
+                <!-- SCROLLABLE Saved Generic List -->
+                <ScrollFrame name="SimpleNotesSavedGenericScrollFrame">
+                    <Size>
+                        <AbsDimension x="230" y="160"/>
+                    </Size>
+                    <Anchors>
+                        <Anchor point="TOPLEFT">
+                            <Offset>
+                                <AbsDimension x="20" y="-50"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                    
+                    <Backdrop bgFile="Interface\DialogFrame\UI-DialogBox-Background" edgeFile="Interface\DialogFrame\UI-DialogBox-Border" tile="true">
+                        <EdgeSize>
+                            <AbsValue val="8"/>
+                        </EdgeSize>
+                        <TileSize>
+                            <AbsValue val="16"/>
+                        </TileSize>
+                        <BackgroundInsets>
+                            <AbsInset left="3" right="3" top="3" bottom="3"/>
+                        </BackgroundInsets>
+                    </Backdrop>
+                    
+                    <ScrollChild>
+                        <Frame name="SimpleNotesSavedGenericContent">
+                            <Size>
+                                <AbsDimension x="300" y="400"/>
+                            </Size>
+                        </Frame>
+                    </ScrollChild>
+                    
+                    <Scripts>
+                        <OnLoad>
+                            this:EnableMouseWheel(true);
+                        </OnLoad>
+                        <OnMouseWheel>
+                            SimpleNotes_SavedGenericScroll_OnMouseWheel();
+                        </OnMouseWheel>
+                    </Scripts>
+                </ScrollFrame>
+
+                <Slider name="SimpleNotesSavedGenericScrollBar" inherits="UIPanelScrollBarTemplate">
+                    <Anchors>
+                        <Anchor point="TOPLEFT" relativeTo="SimpleNotesSavedGenericScrollFrame" relativePoint="TOPRIGHT">
+                            <Offset>
+                                <AbsDimension x="0" y="-16"/>
+                            </Offset>
+                        </Anchor>
+                        <Anchor point="BOTTOMLEFT" relativeTo="SimpleNotesSavedGenericScrollFrame" relativePoint="BOTTOMRIGHT">
+                            <Offset>
+                                <AbsDimension x="0" y="16"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                    <Scripts>
+                        <OnValueChanged>
+                            SimpleNotes_SavedGenericScrollBar_OnValueChanged();
+                        </OnValueChanged>
+                    </Scripts>
+                </Slider>
+                
+                <!-- Action Buttons -->
+                <Button name="SimpleNotesCreateGenericButton" inherits="UIPanelButtonTemplate" text="New Note">
+                    <Size>
+                        <AbsDimension x="70" y="22"/>
+                    </Size>
+                    <Anchors>
+                        <Anchor point="TOPLEFT" relativeTo="SimpleNotesSavedGenericScrollFrame" relativePoint="BOTTOMLEFT">
+                            <Offset>
+                                <AbsDimension x="0" y="-3"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                    <Scripts>
+                        <OnClick>SimpleNotes_CreateNewGenericNote();</OnClick>
+                    </Scripts>
+                </Button>
+                <Button name="SimpleNotesSaveGenericButton" inherits="UIPanelButtonTemplate" text="Save Note">
+                    <Size>
+                        <AbsDimension x="72" y="22"/>
+                    </Size>
+                    <Anchors>
+                        <Anchor point="LEFT" relativeTo="SimpleNotesCreateGenericButton" relativePoint="RIGHT">
+                            <Offset>
+                                <AbsDimension x="5" y="0"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                    <Scripts>
+                        <OnClick>SimpleNotes_QuickSaveNote();</OnClick>
+                    </Scripts>
+                </Button>
+                <Button name="SimpleNotesRefreshGenericButton" inherits="UIPanelButtonTemplate" text="Refresh List">
+                    <Size>
+                        <AbsDimension x="80" y="22"/>
+                    </Size>
+                    <Anchors>
+                        <Anchor point="LEFT" relativeTo="SimpleNotesSaveGenericButton" relativePoint="RIGHT">
+                            <Offset>
+                                <AbsDimension x="10" y="0"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                    <Scripts>
+                        <OnClick>SimpleNotes_RefreshGenericList();</OnClick>
+                    </Scripts>
+                </Button>
+                
+                <!-- SCROLLABLE Notes Text Area -->
+                <ScrollFrame name="SimpleNotesGenericTextScrollFrame">
+                    <Size>
+                        <AbsDimension x="430" y="240"/>
+                    </Size>
+                    <Anchors>
+                        <Anchor point="TOPLEFT">
+                            <Offset>
+                                <AbsDimension x="20" y="-240"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                    
+                    <Backdrop bgFile="Interface\DialogFrame\UI-DialogBox-Background" edgeFile="Interface\DialogFrame\UI-DialogBox-Border" tile="true">
+                        <EdgeSize>
+                            <AbsValue val="8"/>
+                        </EdgeSize>
+                        <TileSize>
+                            <AbsValue val="16"/>
+                        </TileSize>
+                        <BackgroundInsets>
+                            <AbsInset left="3" right="3" top="3" bottom="3"/>
+                        </BackgroundInsets>
+                    </Backdrop>
+                    
+                    <ScrollChild>
+                        <EditBox name="SimpleNotesGenericTextBox" letters="10000" multiLine="true" autoFocus="false">
+                            <Size>
+                                <AbsDimension x="410" y="220"/>
+                            </Size>
+                            <Anchors>
+                                <Anchor point="TOPLEFT">
+                                    <Offset>
+                                        <AbsDimension x="0" y="0"/>
+                                    </Offset>
+                                </Anchor>
+                            </Anchors>
+                            <TextInsets>
+                                <AbsInset left="10" right="10" top="10" bottom="10"/>
+                            </TextInsets>
+                            <FontString inherits="ChatFontNormal"/>
+                            <Scripts>
+                                <OnEscapePressed>this:ClearFocus();</OnEscapePressed>
+                                <OnEnterPressed>SimpleNotes_SaveGenericNote(); this:ClearFocus();</OnEnterPressed>
+                                <OnTextChanged>SimpleNotes_GenericTextBox_OnTextChanged();</OnTextChanged>
+                            </Scripts>
+                        </EditBox>
+                    </ScrollChild>
+                    
+                    <Scripts>
+                        <OnLoad>
+                            this:EnableMouseWheel(true);
+                        </OnLoad>
+                        <OnMouseWheel>
+                            SimpleNotes_GenericTextScroll_OnMouseWheel();
+                        </OnMouseWheel>
+                    </Scripts>
+                </ScrollFrame>
+
+                <Slider name="SimpleNotesGenericTextScrollBar" inherits="UIPanelScrollBarTemplate">
+                    <Anchors>
+                        <Anchor point="TOPLEFT" relativeTo="SimpleNotesGenericTextScrollFrame" relativePoint="TOPRIGHT">
+                            <Offset>
+                                <AbsDimension x="0" y="-16"/>
+                            </Offset>
+                        </Anchor>
+                        <Anchor point="BOTTOMLEFT" relativeTo="SimpleNotesGenericTextScrollFrame" relativePoint="BOTTOMRIGHT">
+                            <Offset>
+                                <AbsDimension x="0" y="16"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                    <Scripts>
+                        <OnValueChanged>
+                            SimpleNotes_GenericTextScrollBar_OnValueChanged();
+                        </OnValueChanged>
+                    </Scripts>
+                </Slider>
+                
+                <!-- Save and Delete buttons -->
+                <Button name="SimpleNotesGenericSaveButton" inherits="UIPanelButtonTemplate" text="Clear Note">
+                    <Size>
+                        <AbsDimension x="80" y="22"/>
+                    </Size>
+                    <Anchors>
+                        <Anchor point="BOTTOMRIGHT">
+                            <Offset>
+                                <AbsDimension x="-20" y="0"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                    <Scripts>
+                        <OnClick>SimpleNotes_ClearGenericNotes();</OnClick>
+                    </Scripts>
+                </Button>
+
+                <Button name="SimpleNotesGenericDeleteButton" inherits="UIPanelButtonTemplate" text="Delete Note">
+                    <Size>
+                        <AbsDimension x="80" y="22"/>
+                    </Size>
+                    <Anchors>
+                        <Anchor point="RIGHT" relativeTo="SimpleNotesGenericSaveButton" relativePoint="LEFT">
+                            <Offset>
+                                <AbsDimension x="-6" y="0"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                    <Scripts>
+                        <OnClick>SimpleNotes_DeleteGenericNote();</OnClick>
+                    </Scripts>
+                </Button>
+            </Frames>
+        </Frame>
+    </Frames>
+    
+    <Scripts>
+        <OnLoad>
+            SimpleNotes_Frame_OnLoad();
+            this:EnableKeyboard(true);
+        </OnLoad>
+        <OnKeyDown>
+            SimpleNotes_Frame_OnKeyDown();
+        </OnKeyDown>
+        <OnShow>
+            this:EnableKeyboard(true);
+        </OnShow>
+        <OnHide>
+            this:EnableKeyboard(false);
+        </OnHide>
+        <OnDragStart>this:StartMoving();</OnDragStart>
+        <OnDragStop>this:StopMovingOrSizing();</OnDragStop>
+    </Scripts>
+</Frame>
+
+</Ui>
